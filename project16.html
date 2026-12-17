@@ -38,9 +38,9 @@
         </figure>
 
         <div class="proj-desc">
-            <p>The final project was a team of four: Faisal, Brendan, Parviz and me. We built S.T.A.R.B.I.R.D., an Angry Birds-style game for young kids. A LEGO turret launches a projectile at a tower of blocks, and there's no controller: you aim by moving your hand in front of a camera and you fire by closing your fist.</p>
+            <p>The final project was the four of us, Faisal, Brendan, Parviz and me, and the idea came quickly: Angry Birds, for real, for little kids. A LEGO turret, a tower of wooden blocks to knock down, and no controller, because our players would be around six and most of them can't read yet. You aim by moving your hand in front of a camera, and you fire by closing it into a fist.</p>
 
-            <p>The turret launches with two spinning wheels that grab the projectile and throw it. An earlier idea was a crossbow, a rubber band pulling back a sled, and it strained the bricks so much that we dropped it for the wheels, which can't break anything. The turret only aims horizontally; the rotation hardware lives in the base, so the platform stays still and the top swings. Getting the two wheels perfectly aligned was hard, and instead of fighting that we 3D-printed a projectile shaped to fit between them.</p>
+            <p>The turret went through one dead end first. The original plan was a crossbow, a strong rubber band pulling back a sled with the projectile on top, and it put so much stress on the bricks that we gave up on it before anything snapped. What replaced it was two spinning wheels that grab the projectile and throw it, which can't break a thing. We kept the aim horizontal only: the rotation hardware sits in the base, so the platform stays still and the top swings. And when the two wheels refused to line up perfectly, we stopped fighting them and 3D-printed a projectile shaped to fit between them.</p>
 
             <figure class="proj-figure">
                 <img src="./images/project16-02.jpg" alt="The turret standing on its yellow base on a makerspace bench: cyan and magenta beams, the two launch wheels up top, cables running down to the hub, with two teammates posing behind it.">
@@ -52,23 +52,21 @@
                 <figcaption>The base: the gears that swing the turret.</figcaption>
             </figure>
 
-            <p>My part was the control software. It runs on a laptop: OpenCV reads the webcam, Google's MediaPipe finds the 21 landmarks of the hand, and the program turns that into commands sent over USB to two SPIKE Prime hubs, one in the base for aiming and one in the turret for shooting. I came into this rusty in Python, so I built it in phases, and each phase had to work on its own before I started the next. When something broke, it was almost always the last thing I'd added.</p>
+            <p>While the turret took shape, I took the software, which meant teaching a laptop to read a hand. I was rusty in Python, so I gave myself a rule: one phase at a time, and each phase had to work before I touched the next. It paid off every time something broke, because the bug was almost always in the last thing I'd added.</p>
 
-            <p>Aiming tracks landmark 9, the base of the middle finger. It sits near the center of the palm and shakes less than the fingertips. Its distance from the center of the frame becomes an angle through the camera's field of view, which I measured at about 72°, and an exponential moving average with α = 0.3 smooths out the frame-to-frame jitter for the price of a few frames of delay. In practice the usable range is about ±30°, because the hand leaves the frame before the landmark reaches the edge.</p>
+            <p>The first phase was just a mirrored camera window that closes on q, and even that bit me: I'd used waitKey(0), which waits forever, so the video advanced one frame per key press. Then came MediaPipe's hand landmarker, 21 points on the hand every frame. The tutorials online all use the old API that was deprecated in 2023, so examples were scarce, but the code ended up on a library that's actually supported. The first crash there was simple: when there's no hand, MediaPipe returns an empty list, and I was reading from it anyway.</p>
 
-            <p>A finger counts as folded when its tip is closer to the wrist than its middle joint is. The hand is a fist when all four fingers are folded, thumb excluded; I tried three, and four was more reliable. Since it compares distances inside the same hand, it works for a six-year-old and for an adult, which was one of the team's worries. A shot fires only on the change from open to closed, once per fist. And a hand with any landmark outside the image doesn't count as closed, which ended the phantom shots that happened when a hand left the camera and MediaPipe guessed the missing points.</p>
+            <p>Aiming came next. I track landmark 9, the base of the middle finger, because it sits near the center of the palm and barely moves when the hand closes. Its offset from the center of the frame turns into an angle through the camera's field of view, which I measured at about 72° on my MacBook. The raw angle shook with every frame, so I blended each new reading with the previous one, an exponential moving average with a factor of about a third, and the shaking went away for the price of a few frames of delay. One bug here cost me a while: I wrapped the normalized offset, a number between −0.5 and 0.5, in int(), which turned every value into zero, and the turret sat perfectly still. In practice the hand leaves the frame before the landmark reaches the edge, so the usable range is about ±30°.</p>
 
-            <p>Our players were around six and mostly can't read yet, so I built a tutorial mode that teaches the game with pictures only: show your hand, move left and right, make a fist, with the launcher locked so they can practice. It was my first time organizing code into a class and separate modules, and most of the bugs there were array shapes from blending transparent icons onto the camera frame.</p>
+            <p>The fist took more tuning. A finger counts as folded when its tip is closer to the wrist than its middle joint is, and the hand counts as closed when all four fingers are folded, thumb excluded. I tried three fingers first; four was more reliable. Because the rule compares distances inside the same hand, it works the same for a six-year-old and for me, which answered a worry the whole team had. A shot fires on the change from open to closed, once per fist, so holding a fist doesn't turn the turret into a machine gun. Two more bugs came out of real use: if a kid pulled their hand away while it was closed, the program thought the fist was still held and never fired again, so now it resets whenever no hand is visible. And when a hand left the camera, MediaPipe guessed the missing points, and the guess sometimes looked like a fist, so a hand with any landmark outside the image doesn't count anymore.</p>
 
-            <p>Hardware was the hardest phase. The hubs run the stock SPIKE 3 firmware, so I couldn't upload my program to them. Instead the laptop connects to each hub over USB with pyserial and types Python commands into the hub's prompt, the way a person would at a keyboard. Errors from those commands only show up on the hub, never on the laptop, so I tested every command directly in a terminal first. The base's two motors drive the same gear and fought each other until both used run_to_relative_position instead of run_for_degrees. The gear ratio is 4, so 360° on the motor is about 90° on the turret.</p>
+            <p>Then the tutorial, because our audience can't read. Pressing t starts a mode that teaches the game with pictures only: an open hand with a loading bar that fills while your hand is visible, two arrows that fill as you aim left and right, and an animation flipping between an open hand and a fist. The real launcher stays locked until the tutorial ends, so kids can practice without firing. It was my first time putting code into a class and separate modules, and most of what went wrong was array shapes from blending transparent icons onto the camera frame.</p>
 
-            <p>Two bugs showed up on the day. I'd written time.sleep(1000) meaning one second; on the hub that's a thousand seconds, and the turret froze in the middle of the demo until it became time.sleep_ms(1000). And kids open and close their hands fast, which sent long shot commands faster than the hub could take them, until it stopped responding. A four-second reload between shots fixed it, and made each shot feel earned.</p>
+            <p>The hardware was the hardest part. Our hubs run the stock SPIKE 3 firmware, so I couldn't upload my program to them. Instead the laptop connects to each hub over USB with pyserial and types Python commands into the hub's prompt, the way a person would at a keyboard. The base hub has two motors on the same gear and turns the aim angle into a motor position through the gear ratio of 4, so 360° on the motor is about 90° on the turret. The turret hub has two flywheel motors and a pusher. The catch is that a bad command fails silently: the error shows on the hub and the laptop sees nothing. So I opened the hub's prompt directly in a terminal and typed every command there first. That's how I found the base motors fighting each other, because one used run_for_degrees, which adds up every frame, and the other run_to_relative_position, which goes to a position. It's also how I found the flywheels refusing to spin at launch: the hub stops motors on its own after a while, so now they spin up only at the moment of each shot.</p>
 
-            <p>We tested with kids across a wide range of ages. Some picked it up right away, some were confused.</p>
+            <p>Demo day brought two more. I'd written time.sleep(1000) on the hub meaning one second; on the hub that's a thousand seconds, and the turret froze in the middle of the demo until it became time.sleep_ms(1000). And kids open and close their hands fast. Each fist sent a long shot command, faster than the hub could take them, until the turret stopped responding even though my program kept printing that a shot had happened. A four-second reload between shots fixed it, and the game got better for it: each shot feels earned. Some kids got it immediately, some were confused, and the age range at the table was wide.</p>
 
-            <p>The biggest lesson was to build in small, testable steps. The second was to read error messages from the last line up, and to test hardware commands directly before putting them in the program. Most of the hardware problems were about what the hub actually does with a command.</p>
-
-            <p>With more time: vertical aiming with a second motor (the software already computes a vertical angle), a software limit so the turret can't pass its physical stops, a reloading bar on screen so kids know why it's waiting, automatic USB port detection, and a celebration screen when a child finishes the tutorial.</p>
+            <p>The code is on GitHub, <a href="https://github.com/quArtiero/hand-aim-turret" target="_blank" rel="noopener">hand-aim-turret</a>, and the part that does the aiming and the fist is below. What I'd add with more time: vertical aiming with a second motor (the software already computes the angle), a software limit so the turret can't pass its physical stops, a reloading bar on screen so kids know why it's waiting, automatic USB port detection, and a celebration screen at the end of the tutorial. The biggest lesson was the rule from the start: small steps, each one tested, and hardware commands tried by hand before they go in the program.</p>
 
             <figure class="proj-figure">
                 <img src="./images/project16-04.jpg" alt="The four of us behind the demo table: Brendan, Pedro, Faisal and Parviz, name tags on, with the turret, the laptop, the Angry Birds backdrop and two block towers in front.">
@@ -76,9 +74,104 @@
             </figure>
 
             <p>The team's documentation was put together with ChatGPT's help; its software section, which this page follows, I wrote myself.</p>
-
-            <p class="proj-pending">Still to add: the control software itself.</p>
         </div>
+
+        <div class="proj-code">
+            <h2 class="depth-label">Code (from main.py: the aim, the fist, and the shot):</h2>
+            <pre><code>theta_x_smoothed = 0
+theta_y_smoothed = 0
+ALPHA = 0.35  # alpha is how much we want to reduce noise, the smaller alpha the smoother it is but too much makes it so the movememnt is super delayed too big = no change
+
+# +++++FINGERPAIRS+++++
+# this is the points in the hand detection we use to determine if the hand is closed or not
+pairs = [
+    (8, 6),
+    (12, 10),
+    (16, 14),
+    (20, 18),
+]  # these are finger tip and finger joint pairs
+was_closed = False  # this is used to determine if the hand was closed in the previous frame, so that we dont full auto, check lines 115-120
+
+# (... the camera loop: read a frame, run MediaPipe, then for the detected hand ...)
+
+        aim_point = detected_hand.hand_landmarks[0][9]
+        # we need to calculate how much that point is moving away from the center, let it be dx and dy
+        dx = (
+            aim_point.x - 0.5
+        )  # calculates the difference between the x coordinate of the point and the center of the frame
+        dy = (
+            aim_point.y - 0.5
+        )  # calculates the difference between the y coordinate of the point and the center of the frame
+        # now for our project we need angles not distance i calculated those in the beginning of the code
+        # lets use theta_x and theta_y for the change in angle
+        theta_x = dx * FOV
+        theta_y = (
+            -dy * FOV_vertical
+        )  # this is negative because the y axis is inverted, the top is considered y=0
+
+        # now, we need to reduce noise, the hand even when stopped is kindof moving so we need to use a filter that, in thsi case use a low pass filter
+        # a low pass filter is a filter that alows low frequency signal to pass and blocks high frequency signal, in our case the low frequency signal is the movement of the hand
+        theta_x_smoothed = ALPHA * theta_x + (1 - ALPHA) * theta_x_smoothed
+        theta_y_smoothed = ALPHA * theta_y + (1 - ALPHA) * theta_y_smoothed
+
+        target = -int(REDUCTION * (theta_x_smoothed))
+        if abs(target - last_order) >= MIN_STEP:
+            if USE_HUBS:
+                base_hub.write(
+                    f"motor.run_to_relative_position(port.B, {target}, 500);motor.run_to_relative_position(port.D, {target}, 500)\r".encode()
+                )
+                base_hub.reset_input_buffer()  # clear the buffer to avoid overflow, this is important because if the buffer is full the hub will stop responding and the motors will stop moving
+            last_order = target
+
+        if gamemode == "tutorial":
+            kids_tutorial.stage_2(
+                theta_x_smoothed
+            )  # checks if the user has completed stage 2 of the tutorial
+
+        # now for the shooting part, this happen when the hand is closed, therefore when the tip of the finger, is below the middle of the finger
+        # anoter way of saying that is when the distance from the tip of the finger to the wrist it smaller than the distance from the middle of the finger to the wrist
+        wrist = detected_hand.hand_landmarks[0][0]
+        fingers_closed = 0
+        hand_closed = False
+        shoot = False
+
+        for tip, joint in pairs:
+            tip = detected_hand.hand_landmarks[0][tip]
+            joint = detected_hand.hand_landmarks[0][joint]
+            distance_tip_wrist = calculate_distance(tip, wrist)
+            distance_middle_wrist = calculate_distance(joint, wrist)
+
+            if distance_tip_wrist &lt; distance_middle_wrist:
+                fingers_closed += 1
+
+        hand_inside = True
+        for point in detected_hand.hand_landmarks[0]:
+            if point.x &lt; 0 or point.x > 1 or point.y &lt; 0 or point.y > 1:
+                hand_inside = False
+
+        if fingers_closed == 4 and hand_inside:  # only shoot if all fingers closed
+            hand_closed = True
+
+        if hand_closed and not was_closed:  # if u had an open hand and closed, shoot
+            was_closed = True
+            shoot = True
+
+        elif (
+            not hand_closed and was_closed
+        ):  # if u have open hand and u shot, u can shoot again
+            was_closed = False
+
+        fire = (
+            shoot and gamemode == "standard" and time.time() - last_shot > RELOAD_TIME
+        )  # only shoot if in standard mode and reloaded
+        if fire:
+            print(fire)
+            if USE_HUBS:
+                shoot_hub.write(
+                    b"motor_pair.move_tank(motor_pair.PAIR_1, 1050, 1050); time.sleep_ms(1000); motor.run_for_degrees(port.F, 180, 1050);time.sleep_ms(600);motor.run_for_degrees(port.F, -180, 1050);time.sleep_ms(1000);motor_pair.stop(motor_pair.PAIR_1) \r"
+                )
+                shoot_hub.reset_input_buffer()
+            last_shot = time.time()</code></pre></div>
 
     </div>
     <!-- End Project Information -->
