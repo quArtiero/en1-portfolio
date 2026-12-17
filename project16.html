@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Final Project: S.T.A.R.B.I.R.D.</title>
+    <link rel="icon" href="./images/icon-work.svg" type="image/svg+xml">
+
+    <!-- Fonts: Fraunces (headings), Hanken Grotesk (body), JetBrains Mono (labels) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+
+    <link rel="stylesheet" href="./project.css">
+
+    <!-- Small fallback script: keeps the background depth in sync with scroll on older browsers -->
+    <script src="./site.js" defer></script>
+</head>
+<body>
+
+    <!-- Header and Navigation Section -->
+    <header class="header">
+        <nav class="navbar">
+            <a href="./index.html" class="active">Home</a>
+        </nav>
+    </header>
+
+    <!-- Project Information -->
+    <div class="proj-container">
+
+        <p class="depth-label">04 M &mdash; Sheet 20 / 20</p>
+        <h1 class="proj-header">Final Project: S.T.A.R.B.I.R.D.</h1>
+        <p class="proj-deck">A gesture-controlled turret game for young kids: aim with your hand, fire with a fist.</p>
+
+        <figure class="proj-img-container proj-figure">
+            <img src="./images/project16.jpg" alt="Demo day: the LEGO turret on its yellow base in front of an Angry Birds backdrop, a tower of wooden blocks beside it, pink projectiles in a tray, the laptop showing the camera feed, and two teammates at the table, Parviz aiming with an open hand and Brendan making a fist.">
+            <figcaption>Demo day: an open hand to aim, a fist to fire.</figcaption>
+        </figure>
+
+        <div class="proj-desc">
+            <p>The final project was a team of four: Faisal, Brendan, Parviz and me. We built S.T.A.R.B.I.R.D., an Angry Birds-style game for young kids. A LEGO turret launches a projectile at a tower of blocks, and there's no controller: you aim by moving your hand in front of a camera and you fire by closing your fist.</p>
+
+            <p>The turret launches with two spinning wheels that grab the projectile and throw it. An earlier idea was a crossbow, a rubber band pulling back a sled, and it strained the bricks so much that we dropped it for the wheels, which can't break anything. The turret only aims horizontally; the rotation hardware lives in the base, so the platform stays still and the top swings. Getting the two wheels perfectly aligned was hard, and instead of fighting that we 3D-printed a projectile shaped to fit between them.</p>
+
+            <figure class="proj-figure">
+                <img src="./images/project16-02.jpg" alt="The turret standing on its yellow base on a makerspace bench: cyan and magenta beams, the two launch wheels up top, cables running down to the hub, with two teammates posing behind it.">
+                <figcaption>The turret on its base, in the makerspace.</figcaption>
+            </figure>
+
+            <figure class="proj-figure">
+                <img src="./images/project16-03.jpg" alt="The base's rotation mechanism on a workbench: a magenta and cyan frame with two large black gears, one of them held between finger and thumb.">
+                <figcaption>The base: the gears that swing the turret.</figcaption>
+            </figure>
+
+            <p>My part was the control software. It runs on a laptop: OpenCV reads the webcam, Google's MediaPipe finds the 21 landmarks of the hand, and the program turns that into commands sent over USB to two SPIKE Prime hubs, one in the base for aiming and one in the turret for shooting. I came into this rusty in Python, so I built it in phases, and each phase had to work on its own before I started the next. When something broke, it was almost always the last thing I'd added.</p>
+
+            <p>Aiming tracks landmark 9, the base of the middle finger. It sits near the center of the palm and shakes less than the fingertips. Its distance from the center of the frame becomes an angle through the camera's field of view, which I measured at about 72°, and an exponential moving average with α = 0.3 smooths out the frame-to-frame jitter for the price of a few frames of delay. In practice the usable range is about ±30°, because the hand leaves the frame before the landmark reaches the edge.</p>
+
+            <p>A finger counts as folded when its tip is closer to the wrist than its middle joint is. The hand is a fist when all four fingers are folded, thumb excluded; I tried three, and four was more reliable. Since it compares distances inside the same hand, it works for a six-year-old and for an adult, which was one of the team's worries. A shot fires only on the change from open to closed, once per fist. And a hand with any landmark outside the image doesn't count as closed, which ended the phantom shots that happened when a hand left the camera and MediaPipe guessed the missing points.</p>
+
+            <p>Our players were around six and mostly can't read yet, so I built a tutorial mode that teaches the game with pictures only: show your hand, move left and right, make a fist, with the launcher locked so they can practice. It was my first time organizing code into a class and separate modules, and most of the bugs there were array shapes from blending transparent icons onto the camera frame.</p>
+
+            <p>Hardware was the hardest phase. The hubs run the stock SPIKE 3 firmware, so I couldn't upload my program to them. Instead the laptop connects to each hub over USB with pyserial and types Python commands into the hub's prompt, the way a person would at a keyboard. Errors from those commands only show up on the hub, never on the laptop, so I tested every command directly in a terminal first. The base's two motors drive the same gear and fought each other until both used run_to_relative_position instead of run_for_degrees. The gear ratio is 4, so 360° on the motor is about 90° on the turret.</p>
+
+            <p>Two bugs showed up on the day. I'd written time.sleep(1000) meaning one second; on the hub that's a thousand seconds, and the turret froze in the middle of the demo until it became time.sleep_ms(1000). And kids open and close their hands fast, which sent long shot commands faster than the hub could take them, until it stopped responding. A four-second reload between shots fixed it, and made each shot feel earned.</p>
+
+            <p>We tested with kids across a wide range of ages. Some picked it up right away, some were confused.</p>
+
+            <p>The biggest lesson was to build in small, testable steps. The second was to read error messages from the last line up, and to test hardware commands directly before putting them in the program. Most of the hardware problems were about what the hub actually does with a command.</p>
+
+            <p>With more time: vertical aiming with a second motor (the software already computes a vertical angle), a software limit so the turret can't pass its physical stops, a reloading bar on screen so kids know why it's waiting, automatic USB port detection, and a celebration screen when a child finishes the tutorial.</p>
+
+            <figure class="proj-figure">
+                <img src="./images/project16-04.jpg" alt="The four of us behind the demo table: Brendan, Pedro, Faisal and Parviz, name tags on, with the turret, the laptop, the Angry Birds backdrop and two block towers in front.">
+                <figcaption>The team at the demo: Brendan, me, Faisal and Parviz.</figcaption>
+            </figure>
+
+            <p>The team's documentation was put together with ChatGPT's help; its software section, which this page follows, I wrote myself.</p>
+
+            <p class="proj-pending">Still to add: the control software itself.</p>
+        </div>
+
+    </div>
+    <!-- End Project Information -->
+
+    <nav class="sheet-nav" aria-label="The other sheets">
+        <a class="sheet-prev" href="./project15.html"><span>&larr; Previous sheet</span>Project 15: Smart Walker</a>
+    </nav>
+
+    <footer class="title-block">
+        <p class="depth-label">10 M &mdash; Bottom</p>
+        <dl class="title-grid">
+            <div><dt>Name</dt><dd>Pedro Quartiero</dd></div>
+            <div><dt>Course</dt><dd>Applications in Engineering &ndash; Simple Robotics</dd></div>
+            <div><dt>Term</dt><dd>Fall 2026</dd></div>
+            <div><dt>Sheet</dt><dd>20 of 20</dd></div>
+            <div><dt>Links</dt><dd><a href="https://www.linkedin.com/in/pedro-quartiero/" target="_blank" rel="noopener">LinkedIn</a> &middot; <a href="https://github.com/quArtiero" target="_blank" rel="noopener">GitHub</a></dd></div>
+        </dl>
+    </footer>
+
+</body>
+</html>
